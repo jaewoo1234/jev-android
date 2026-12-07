@@ -1,0 +1,31 @@
+name: Build Jev APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-jev-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - run: chmod +x gradlew
+      - run: ./gradlew --no-daemon :core:test :sdk:testDebugUnitTest :sample:testDebugUnitTest :sample:assembleDebug
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs sample/build/outputs/apk/debug/sample-debug.apk
+          sha256sum sample/build/outputs/apk/debug/sample-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jev-Android-APK
+          path: sample/build/outputs/apk/debug/sample-debug.apk
+          if-no-files-found: error
